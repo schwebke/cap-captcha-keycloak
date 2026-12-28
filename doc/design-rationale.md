@@ -13,7 +13,7 @@ Cap is a self-hostable proof-of-work + instrumentation CAPTCHA with a reCAPTCHA-
 The source of truth the SPI implements against. Extracted from the cap widget and `siteverify` docs.
 
 - **Widget JS (CDN):** `https://cdn.jsdelivr.net/npm/cap-widget` (pin a version in production).
-- **Widget JS (self-hosted, cap asset server with `ENABLE_ASSETS_SERVER=true`):** `https://<instance>/assets/widget.js`, plus `window.CAP_CUSTOM_WASM_URL = "https://<instance>/assets/cap_wasm_bg.wasm";` set via an inline script **before** the widget script loads.
+- **Widget JS (self-hosted, cap asset server with `ENABLE_ASSETS_SERVER=true`):** `https://<instance>/assets/widget.js`, plus `window.CAP_CUSTOM_WASM_URL = "https://<instance>/assets/cap_wasm_bg.wasm";` and `window.CAP_CUSTOM_HASHWX_URL = "https://<instance>/assets/hashwx.wasm";` set via an inline script **before** the widget script loads.
 - **Widget markup:** `<cap-widget data-cap-api-endpoint="https://<instance>/<site-key>/" required></cap-widget>` inside the `<form>`. Auto-injects `<input type="hidden" name="cap-token">` on solve.
 - **Form field:** `cap-token` (hyphenated, top-level POST field).
 - **Verify endpoint:** `POST https://<instance>/<site-key>/siteverify`.

@@ -32,6 +32,7 @@ The only deviation from stock `keycloak.v2/login/register.ftl` is the inserted b
         </div>
     </div>
     <script>window.CAP_CUSTOM_WASM_URL = "${capCaptchaInstanceUrl}/assets/cap_wasm_bg.wasm";</script>
+    <script>window.CAP_CUSTOM_HASHWX_URL = "${capCaptchaInstanceUrl}/assets/hashwx.wasm";</script>
     <script src="${capCaptchaInstanceUrl}/assets/widget.js"></script>
 </#if>
 ```
@@ -81,6 +82,6 @@ If you already have a custom login theme, do not deploy this sample alongside it
 
 ## Prerequisites
 
-- Your cap instance must run with `ENABLE_ASSETS_SERVER=true` so that `<instance>/assets/widget.js` and `<instance>/assets/cap_wasm_bg.wasm` are served. See the [cap asset-server docs](https://trycap.dev/guide/standalone/options.html#asset-server).
+- Your cap instance must run with `ENABLE_ASSETS_SERVER=true` so that `<instance>/assets/widget.js`, `<instance>/assets/cap_wasm_bg.wasm` and `<instance>/assets/hashwx.wasm` are served. See the [cap asset-server docs](https://trycap.dev/guide/standalone/options.html#asset-server).
 - For the CDN variant instead, see the project root [`README.md`](../../README.md) "Theme override" section and swap the two `<script>` lines for the jsdelivr tag.
 - If your realm enforces a strict CSP, allowlist the cap instance origin in `script-src`, `style-src`, `connect-src`, and `worker-src`. See the root README "Content-Security-Policy" section.
