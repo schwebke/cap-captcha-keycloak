@@ -1,10 +1,10 @@
 # cap-captcha-keycloak
 
-[Keycloak](https://www.keycloak.org/) extension providing [trycap.dev cap captcha](https://trycap.dev/) validation for the registration flow.
+[Keycloak](https://www.keycloak.org/) extension that protects the registration flow with the self-hostable [Cap CAPTCHA](https://trycap.dev/).
 
-Cap is a self-hostable proof-of-work + instrumentation CAPTCHA. This extension adapts [CaptchaFox's Keycloak extension](https://github.com/CaptchaFox/keycloak-captchafox) — specifically its registration FormAction template — to cap's API: a configurable self-hosted cap instance URL, site key, and secret, verified server-side via cap's reCAPTCHA-compatible `siteverify` endpoint. The extension is registration-only — it matches the scope of Keycloak's native reCAPTCHA (`RegistrationRecaptcha`), which ships no login-flow captcha.
+It adds a form action that verifies the Cap token on the server, and FreeMarker attributes that let your login theme render the widget. Like Keycloak's native reCAPTCHA, it covers registration only, not login.
 
-For the design rationale — scope decision, cap API contract, architecture, and resolved design choices — see [`doc/design-rationale.md`](doc/design-rationale.md).
+The reasons behind the design are in [`doc/design-rationale.md`](doc/design-rationale.md).
 
 ## Disclaimer
 
@@ -12,161 +12,115 @@ This project is not affiliated with or endorsed by the Keycloak project or the c
 
 ## Prerequisites
 
-- Keycloak (repo tags record the Keycloak version we built and tested against; other versions likely work as well).
-- Prebuilt jars for each tag are attached to [GitHub Releases](https://github.com/schwebke/cap-captcha-keycloak/releases); you can skip the *Build* section and jump straight to *Deploy* with the downloaded files.
-- Java 17 (only if building natively instead of via Docker).
-- A [cap Standalone](https://trycap.dev/guide/standalone/) instance, reachable from both the end-user's browser (for the widget) and the Keycloak server (for `siteverify`).
-- From your cap dashboard: the **site key** and its **secret key** (not the dashboard `ADMIN_KEY`).
+- Keycloak. The [release](https://github.com/schwebke/cap-captcha-keycloak/releases) tags name the version we built and tested against; others likely work as well.
+- A [Cap server](https://trycap.dev/guide/capd/), reachable from both the user's browser and the Keycloak server.
+- A site key and its secret from that Cap server.
 
 ## Build
 
-The project is a multi-module Maven build: `src/cap-captcha-spi` (the extension) and `src/cap-captcha-theme` (the sample login theme).
+Optional: prebuilt jars are attached to each [release](https://github.com/schwebke/cap-captcha-keycloak/releases).
 
-Docker (recommended, no local Java/Maven required):
+With Docker; the jars end up in `target/`:
 
 ```bash
 ./build.sh
 ```
 
-Native (Java 17 + Maven):
+Or with Java 17 and Maven; the jars end up in `src/*/target/`:
 
 ```bash
 mvn clean compile package
 ```
 
-Both produce two jars. In the Docker image they live at image-root (`/cap-captcha-keycloak.jar`, `/cap-captcha-theme.jar`); `./build.sh` extracts them to the repo-root `target/`. A native `mvn` build leaves them in the module `target/` dirs:
-
-| Jar | Docker | `mvn` |
-|---|---|---|
-| `cap-captcha-keycloak.jar` — the extension (SPI) | `/` | `src/cap-captcha-spi/target/cap-captcha-keycloak.jar` |
-| `cap-captcha-theme.jar` — the sample login theme (asset-server variant; see [Theme override](#theme-override-required) and [`src/cap-captcha-theme/README.md`](src/cap-captcha-theme/README.md)) | `/` | `src/cap-captcha-theme/target/cap-captcha-theme.jar` |
-
-The theme jar is optional — deploy it only if you want the ready-made theme.
+| Jar | Content |
+|---|---|
+| `cap-captcha-keycloak.jar` | the extension |
+| `cap-captcha-theme.jar` | optional [sample login theme](src/cap-captcha-theme/README.md) |
 
 ## Deploy
 
-1. Copy `target/cap-captcha-keycloak.jar` into Keycloak's `providers/` directory.
-2. Optionally also copy `target/cap-captcha-theme.jar` into `providers/` — this registers the ready-made `cap-captcha` login theme (asset-server variant). Skip it if you are folding the cap markup into your own theme instead.
-3. Restart Keycloak (or run `kc.sh build` then restart) so the provider (and, if deployed, the classpath theme) is picked up.
-4. In the Keycloak admin console, one execution is now available:
-   - **Cap Captcha** — a form action for the registration flow.
+1. Copy `cap-captcha-keycloak.jar` into Keycloak's `providers/` directory. To use the sample theme, copy `cap-captcha-theme.jar` as well.
+2. Restart Keycloak, running `kc.sh build` first if you start it with `--optimized`.
 
 ## Configure
 
-The built-in `registration` flow cannot be edited directly, so you work on a copy and then bind that copy as the realm's registration flow.
+The built-in `registration` flow cannot be edited, so you work on a copy.
 
-### Registration flow
+1. *Authentication* → *Flows* → `registration` → **Action** menu → **Copy flow**. Name the copy, e.g. `registration cap`.
 
-1. *Authentication* → *Flows* → select the built-in `registration` flow → **Action** menu (top right) → **Copy flow**. Name the copy, e.g. `registration cap`.
+2. In the copy, delete the disabled **reCAPTCHA** execution.
 
-2. In the copy, delete the disabled **reCAPTCHA** execution — it is not needed.
-
-3. Add the cap execution: under the copied registration form, **Add execution** → select **Cap Captcha**.
+3. Under the copied registration form, **Add execution** → **Cap Captcha**.
 
    <img src="doc/assets/cap-kc-01.png" width="600" alt="Add execution on the copied flow">
 
    <img src="doc/assets/cap-kc-02.png" width="600" alt="Select Cap Captcha from the execution list">
 
-4. Set the new execution's requirement to `REQUIRED`, open its config, and set:
+4. Set the execution to `REQUIRED` and open its config:
 
    | Field | Value |
    |---|---|
-   | Alias | `cap-captcha` (any descriptive name; required by Keycloak) |
-   | Cap Instance URL | `https://cap.example.com` (your cap instance base URL, no trailing slash) |
-   | Cap Site Key | the site key from your cap dashboard |
-   | Cap Secret | the secret key from your cap dashboard (not the admin key) |
+   | Alias | any descriptive name, e.g. `cap-captcha` |
+   | Cap Instance URL | base URL of your Cap server without trailing slash, e.g. `https://cap.example.com` |
+   | Cap Site Key | the site key |
+   | Cap Secret | the secret of that site key |
 
    <img src="doc/assets/cap-kc-03.png" width="600" alt="Cap Captcha execution config form">
 
-   No `Bypass on Error` option exists — registration is always fail-closed, matching Keycloak's `RegistrationRecaptcha`.
-
-5. Bind the copy as the realm's registration flow. The binding is done from within the copied flow's details — open it, then **Action** menu → **Bind flow** → **Registration flow**. The screenshot below shows the result back in the flows list: `registration cap` is now bound as the registration flow.
+5. Open the copied flow, then **Action** menu → **Bind flow** → **Registration flow**. The flows list then shows it as the registration flow:
 
    <img src="doc/assets/cap-kc-04.png" width="600" alt="Bound registration flow in the flows list">
 
 ## Theme override (required)
 
-The extension sets the FreeMarker attributes `${capCaptchaRequired}`, `${capCaptchaInstanceUrl}`, and `${capCaptchaSiteKey}` on the registration page. It does **not** inject the widget script. Your theme must render the widget markup and load the script.
+The login theme has to render the widget; the extension does not inject it. Either deploy the [sample theme](src/cap-captcha-theme/README.md) and set **Realm settings** → **Themes** → **Login theme** to `cap-captcha`, or extend your own theme as described here.
 
-A ready-made sample theme (self-hosted asset-server variant) lives in the `src/cap-captcha-theme` module and is built into the optional `cap-captcha-theme.jar`. It is `keycloak.v2` plus exactly the cap-relevant `register.ftl` changes and the message-bundle entries — no other customizations. See [`src/cap-captcha-theme/README.md`](src/cap-captcha-theme/README.md) for deploy / fold-into-existing-theme instructions. The snippets below are the manual-integration reference for an existing custom theme.
+The extension sets these FreeMarker attributes on the registration page:
 
-In your custom theme's `register.ftl`, inside the `<form>` that posts the registration back to Keycloak, add:
+| Attribute | Value |
+|---|---|
+| `capCaptchaRequired` | `true` if the execution is fully configured, otherwise not set |
+| `capCaptchaInstanceUrl` | the Cap Instance URL |
+| `capCaptchaSiteKey` | the Cap Site Key |
+
+Add this block to your `register.ftl`, inside the registration `<form>`:
 
 ```html
 <#if capCaptchaRequired??>
-  <cap-widget
-    data-cap-api-endpoint="${capCaptchaInstanceUrl}/${capCaptchaSiteKey}/"
-    required></cap-widget>
+    <div class="form-group">
+        <div class="${properties.kcInputWrapperClass!}">
+            <cap-widget
+                data-cap-api-endpoint="${capCaptchaInstanceUrl}/${capCaptchaSiteKey}/"
+                required></cap-widget>
+        </div>
+    </div>
+    <script>
+        window.CAP_CUSTOM_WASM_URL = "${capCaptchaInstanceUrl}/assets/cap_wasm_bg.wasm";
+        window.CAP_CUSTOM_HASHWX_URL = "${capCaptchaInstanceUrl}/assets/hashwx.wasm";
+        window.CAP_PAKO_URL = "${capCaptchaInstanceUrl}/assets/pako_inflate.min.js";
+    </script>
+    <script src="${capCaptchaInstanceUrl}/assets/widget.js"></script>
 </#if>
 ```
 
-And load the widget script. Choose one:
-
-### CDN (simplest)
-
-In the theme's `<head>` or before `</body>`:
-
-```html
-<script src="https://cdn.jsdelivr.net/npm/cap-widget"></script>
-```
-
-Pin a version for production, e.g. `https://cdn.jsdelivr.net/npm/cap-widget@<version>`.
-
-### Self-hosted asset server (cap with `ENABLE_ASSETS_SERVER=true`)
-
-Set the WASM URL **before** the widget script loads:
-
-```html
-<script>window.CAP_CUSTOM_WASM_URL = "${capCaptchaInstanceUrl}/assets/cap_wasm_bg.wasm";</script>
-<script>window.CAP_CUSTOM_HASHWX_URL = "${capCaptchaInstanceUrl}/assets/hashwx.wasm";</script>
-<script src="${capCaptchaInstanceUrl}/assets/widget.js"></script>
-```
-
-See the [cap asset-server docs](https://trycap.dev/guide/standalone/options.html#asset-server).
-
-The widget auto-injects `<input type="hidden" name="cap-token">` into the form on solve; no extra JS is required for the form-submit path.
+This is the self-hosted variant, which needs your Cap server to [serve the widget files](https://trycap.dev/guide/widget.html#self-hosting-the-widget). To load the widget from a CDN, use [Cap's standard script tag](https://trycap.dev/guide/widget.html#install) instead of the two `<script>` elements.
 
 ## Message bundle (required)
 
-Add these keys to your theme's `messages.properties` (and locale variants, e.g. `messages_de.properties`):
+The sample theme already contains these keys. In your own theme, add them to `messages/messages_en.properties` and to every other locale you support; otherwise Keycloak shows the raw key on error.
 
 ```properties
 capCaptchaFailed=CAPTCHA verification failed. Please try again.
 capCaptchaNotConfigured=Cap Captcha is not configured. Contact the administrator.
 ```
 
-Without these entries, Keycloak renders the raw key strings on error.
-
 ## Content-Security-Policy
 
-If your Keycloak realm enforces a strict CSP, allowlist the cap origins in `script-src`, `style-src`, `connect-src`, and `worker-src`:
-
-- The cap instance origin (`${capCaptchaInstanceUrl}`) — always (the widget talks to it).
-- `https://cdn.jsdelivr.net` — only if you use the CDN script variant.
-
-The widget injects its own inline `<script>`/`<style>` and spawns Web Workers. Set the page nonces before the widget script:
-
-```html
-<script>
-  window.CAP_SCRIPT_NONCE = "<#if scriptNonce??>${scriptNonce}</#if>";
-  window.CAP_CSS_NONCE    = "<#if styleNonce??>${styleNonce}</#if>";
-</script>
-```
-
-(Adjust the nonce variable names to your theme's actual nonce exports.)
+Keycloak's default policy works as it is. If you use a stricter one, follow [Cap's CSP documentation](https://trycap.dev/guide/widget.html#content-security-policy).
 
 ## How verification works
 
-On registration form submit, the SPI reads the `cap-token` form field and POSTs:
-
-```
-POST https://<capCaptchaInstanceUrl>/<capCaptchaSiteKey>/siteverify
-Content-Type: application/json
-
-{"secret":"<capSecret>","response":"<cap-token>"}
-```
-
-`{"success": true}` ⇒ verified; anything else ⇒ rejected. A network/timeout/parse error and a missing/blank token both fail closed — there is no bypass option, matching Keycloak's `RegistrationRecaptcha`. The verify HTTP timeout is 10s per request. See [`doc/design-rationale.md`](doc/design-rationale.md) for the fail-closed rationale and the full verify semantics.
+On submit, the extension verifies the token with your Cap server. Registration always fails closed: a missing or rejected token, an unreachable Cap server or a timeout (10 s) blocks the registration, and there is no option to bypass this. Details are in the [design rationale](doc/design-rationale.md#6-verify-semantics).
 
 ## Credits
 
