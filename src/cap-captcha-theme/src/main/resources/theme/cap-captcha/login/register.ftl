@@ -34,8 +34,11 @@
                             required></cap-widget>
                     </div>
                 </div>
-                <script>window.CAP_CUSTOM_WASM_URL = "${capCaptchaInstanceUrl}/assets/cap_wasm_bg.wasm";</script>
-                <script>window.CAP_CUSTOM_HASHWX_URL = "${capCaptchaInstanceUrl}/assets/hashwx.wasm";</script>
+                <script>
+                    window.CAP_CUSTOM_WASM_URL = "${capCaptchaInstanceUrl}/assets/cap_wasm_bg.wasm";
+                    window.CAP_CUSTOM_HASHWX_URL = "${capCaptchaInstanceUrl}/assets/hashwx.wasm";
+                    window.CAP_PAKO_URL = "${capCaptchaInstanceUrl}/assets/pako_inflate.min.js";
+                </script>
                 <script src="${capCaptchaInstanceUrl}/assets/widget.js"></script>
             </#if>
 
