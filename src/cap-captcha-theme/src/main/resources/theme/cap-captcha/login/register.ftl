@@ -35,6 +35,7 @@
                     </div>
                 </div>
                 <script>window.CAP_CUSTOM_WASM_URL = "${capCaptchaInstanceUrl}/assets/cap_wasm_bg.wasm";</script>
+                <script>window.CAP_CUSTOM_HASHWX_URL = "${capCaptchaInstanceUrl}/assets/hashwx.wasm";</script>
                 <script src="${capCaptchaInstanceUrl}/assets/widget.js"></script>
             </#if>
 
